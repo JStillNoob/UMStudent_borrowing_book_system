@@ -1,0 +1,28 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "my-student-borrowing-sys",
+          "appId": "1:722254133166:android:9fb5752e2669b748ab7a3f",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "my-student-borrowing-sys",
+          "configurations": {
+            "android": "1:722254133166:android:9fb5752e2669b748ab7a3f",
+            "ios": "1:722254133166:ios:6763eb8656e0b6c4ab7a3f",
+            "macos": "1:722254133166:ios:6763eb8656e0b6c4ab7a3f",
+            "web": "1:722254133166:web:a7eae7d725ceba77ab7a3f",
+            "windows": "1:722254133166:web:9accabf4a1960007ab7a3f"
+          }
+        }
+      }
+    }
+  }
+}

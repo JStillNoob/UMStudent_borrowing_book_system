@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Users collection rules
+    match /users/{userId} {
+      // Anyone authenticated can read any user profile
+      allow read: if request.auth != null;
+      
+      // Users can only create/update their own profile
+      allow create, update: if request.auth != null && request.auth.uid == userId;
+      
+      // Users can delete their own profile
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Books collection rules (adjust as needed)
+    match /books/{bookId} {
+      // Anyone authenticated can read books
+      allow read: if request.auth != null;
+      
+      // Only authenticated users can create/update/delete books
+      // You may want to restrict this to admins only later
+      allow write: if request.auth != null;
+    }
+    
+    // Add more collection rules as needed
+  }
+}

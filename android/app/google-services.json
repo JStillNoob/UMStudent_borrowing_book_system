@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "722254133166",
+    "project_id": "my-student-borrowing-sys",
+    "storage_bucket": "my-student-borrowing-sys.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:722254133166:android:9fb5752e2669b748ab7a3f",
+        "android_client_info": {
+          "package_name": "com.example.book_borrowing_system"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "722254133166-a8no06d6ehmfu7nkgravi1ecfeonm91o.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.book_borrowing_system",
+            "certificate_hash": "b79296dec7ddf6b1550dd91f462f28b6220edbc3"
+          }
+        },
+        {
+          "client_id": "722254133166-84gnm8h5amu44gbcig0gbl7kpfthpbjm.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBDgpZgQXnIs2R7PTu7uIE9-_Cdqgnj_2c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "722254133166-84gnm8h5amu44gbcig0gbl7kpfthpbjm.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "722254133166-9394n37mvmu6qrgkgmfhkh65f2uqopup.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.bookBorrowingSystem"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
