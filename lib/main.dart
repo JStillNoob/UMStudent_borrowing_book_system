@@ -3,9 +3,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_options.dart';
-import 'pages/login_page_usingGmail.dart';
 import 'pages/main_navigation_page.dart';
 import 'pages/profile_setup_page.dart';
+import 'pages/banned_account_page.dart';
 import 'services/GmailAuthService.dart';
 
 void main() async {
@@ -49,9 +49,9 @@ class AuthWrapper extends StatelessWidget {
           );
         }
 
-        // If user is not logged in, show login page
+        // If user is not logged in, allow guest browsing
         if (!snapshot.hasData || snapshot.data == null) {
-          return const LoginPageUsingGmail();
+          return const MainNavigationPage(isGuest: true);
         }
 
         // User is logged in - check if profile exists
@@ -73,8 +73,21 @@ class AuthWrapper extends StatelessWidget {
               return const ProfileSetupPage();
             }
 
-            // Profile exists - show main app
-            return const MainNavigationPage();
+            // Check if user is banned
+            final userData = profileSnapshot.data!.data() as Map<String, dynamic>;
+            final isBanned = userData['isBanned'] ?? false;
+            
+            if (isBanned) {
+              // User is banned - show banned account page
+              final banReason = userData['banReason'] ?? 'Your account has been banned.';
+              return BannedAccountPage(
+                userId: user.uid,
+                banReason: banReason,
+              );
+            }
+
+            // Profile exists and user is not banned - show main app
+            return const MainNavigationPage(isGuest: false);
           },
         );
       },

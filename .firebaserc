@@ -1,0 +1,8 @@
+{
+  "projects": {
+    "flutter clean": "my-student-borrowing-sys",
+    "default": "my-student-borrowing-sys"
+  },
+  "targets": {},
+  "etags": {}
+}

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/GmailAuthService.dart';
+import 'book_detail_page.dart';
 
 class LoginPageUsingGmail extends StatefulWidget {
-  const LoginPageUsingGmail({super.key});
+  final String? redirectBookId;
+
+  const LoginPageUsingGmail({super.key, this.redirectBookId});
 
   @override
   State<LoginPageUsingGmail> createState() => _LoginPageUsingGmailState();
@@ -12,8 +15,15 @@ class LoginPageUsingGmail extends StatefulWidget {
 class _LoginPageUsingGmailState extends State<LoginPageUsingGmail> {
   final GmailAuthService _authService = GmailAuthService();
   bool _isLoading = false;
+  bool _isSigningIn = false;
 
   Future<void> _handleGoogleSignIn() async {
+    if (_isLoading || _isSigningIn) return;
+
+    setState(() {
+      _isSigningIn = true;
+    });
+
     setState(() {
       _isLoading = true;
     });
@@ -21,20 +31,85 @@ class _LoginPageUsingGmailState extends State<LoginPageUsingGmail> {
     try {
       final user = await _authService.signInWithSchoolGoogle();
 
-      if (user != null && mounted) {
+      if (user == null) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+        }
+        return;
+      }
+
+      // User successfully signed in
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Welcome, ${user.email}!'),
-            backgroundColor: Colors.green,
+            content: Row(
+              children: [
+                const Icon(Icons.waving_hand, color: Colors.amber, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Welcome back!',
+                        style: GoogleFonts.roboto(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                      Text(
+                        user.email ?? '',
+                        style: GoogleFonts.roboto(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: const Color(0xFF2D2D2D),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            duration: const Duration(seconds: 3),
+            margin: const EdgeInsets.all(16),
           ),
         );
+
+        // If there's a redirect book ID, navigate to that book detail page
+        if (widget.redirectBookId != null && mounted) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) =>
+                  BookDetailPage(bookId: widget.redirectBookId!),
+            ),
+          );
+        } else if (mounted) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString()),
-            backgroundColor: Colors.red,
+            content: Text(
+              e.toString().replaceAll('Exception: ', ''),
+              style: GoogleFonts.roboto(color: Colors.white),
+            ),
+            backgroundColor: const Color(0xFF2D2D2D),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
             duration: const Duration(seconds: 4),
           ),
         );
@@ -43,9 +118,16 @@ class _LoginPageUsingGmailState extends State<LoginPageUsingGmail> {
       if (mounted) {
         setState(() {
           _isLoading = false;
+          _isSigningIn = false;
         });
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _isSigningIn = false;
+    super.dispose();
   }
 
   @override

@@ -7,6 +7,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../services/GmailAuthService.dart';
 import '../services/cloudinary_service.dart';
+import 'owner_book_detail_page.dart';
+import 'profile_page.dart';
 
 class BooksPage extends StatefulWidget {
   const BooksPage({super.key});
@@ -47,12 +49,25 @@ class _BooksPageState extends State<BooksPage> {
         centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.add, color: Colors.white),
+            icon: const Icon(Icons.person, color: Colors.white),
             onPressed: () {
-              _showAddBookDialog(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const ProfilePage()),
+              );
             },
           ),
         ],
+      ),
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 100),
+        child: FloatingActionButton(
+          onPressed: () {
+            _showAddBookDialog(context);
+          },
+          backgroundColor: const Color.fromARGB(255, 45, 45, 45),
+          child: const Icon(Icons.add, color: Colors.white),
+        ),
       ),
       body: _authService.currentUser?.uid == null
           ? Center(
@@ -134,11 +149,11 @@ class _BooksPageState extends State<BooksPage> {
                     return _buildBookCard(
                       bookId: book.id,
                       imageUrl: data['imageUrl'] ?? '',
-                    title: data['title'] ?? '',
-                    author: data['author'] ?? '',
-                    genre: data['genre'] ?? '',
-                    blurb: data['blurb'] ?? '',
-                    publishDate: data['publishDate'] ?? '',
+                      title: data['title'] ?? '',
+                      author: data['author'] ?? '',
+                      genres: _getGenresList(data),
+                      blurb: data['blurb'] ?? '',
+                      publishDate: data['publishDate'] ?? '',
                     );
                   },
                 );
@@ -147,130 +162,247 @@ class _BooksPageState extends State<BooksPage> {
     );
   }
 
+  // Helper to get genres as a list (supports both old string and new list format)
+  List<String> _getGenresList(Map<String, dynamic> data) {
+    final genreData = data['genres'] ?? data['genre'];
+    if (genreData == null) return [];
+    if (genreData is List) {
+      return genreData.map((e) => e.toString()).toList();
+    }
+    if (genreData is String && genreData.isNotEmpty) {
+      return [genreData];
+    }
+    return [];
+  }
+
   Widget _buildBookCard({
     required String bookId,
     required String imageUrl,
     required String title,
     required String author,
-    required String genre,
+    required List<String> genres,
     required String blurb,
     required String publishDate,
   }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade300),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.shade200,
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+            color: Colors.grey.withOpacity(0.15),
+            offset: const Offset(0, 8),
+            blurRadius: 24,
+            spreadRadius: 0,
           ),
         ],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Book Image
-          Container(
-            width: 100,
-            height: 140,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade300,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(12),
-                bottomLeft: Radius.circular(12),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => OwnerBookDetailPage(bookId: bookId),
               ),
-            ),
-            child: imageUrl.isNotEmpty
-                ? ClipRRect(
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(12),
-                      bottomLeft: Radius.circular(12),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // BOOK COVER (Left Side)
+                Hero(
+                  tag: bookId,
+                  child: Container(
+                    width: 85,
+                    height: 125,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.2),
+                          offset: const Offset(2, 4),
+                          blurRadius: 8,
+                        ),
+                      ],
                     ),
-                    child: Image.network(
-                      imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Icon(
-                          Icons.menu_book,
-                          size: 40,
-                          color: Colors.grey.shade600,
-                        );
-                      },
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: imageUrl.isNotEmpty
+                          ? Image.network(
+                              imageUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Container(
+                                  color: Colors.grey.shade200,
+                                  child: Icon(
+                                    Icons.broken_image,
+                                    color: Colors.grey.shade400,
+                                  ),
+                                );
+                              },
+                            )
+                          : Container(
+                              color: const Color(0xFF2D2D2D),
+                              child: const Icon(
+                                Icons.menu_book,
+                                color: Colors.white54,
+                                size: 30,
+                              ),
+                            ),
                     ),
-                  )
-                : Icon(Icons.menu_book, size: 40, color: Colors.grey.shade600),
-          ),
-          // Book Details
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: GoogleFonts.roboto(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'By $author',
-                    style: GoogleFonts.roboto(
-                      fontSize: 14,
-                      color: Colors.grey.shade600,
-                    ),
+                ),
+                const SizedBox(width: 16),
+
+                // DETAILS (Right Side)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Header: Title and Delete Button
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: GoogleFonts.roboto(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF2D2D2D),
+                                height: 1.2,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () => _deleteBook(bookId),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: Colors.red.withOpacity(0.05),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.delete_outline_rounded,
+                                color: Colors.redAccent,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+
+                      // Author
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.person_outline,
+                            size: 14,
+                            color: Colors.grey,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              author,
+                              style: GoogleFonts.roboto(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.grey.shade700,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      // Publish Date
+                      if (publishDate.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8.0),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.calendar_today_outlined,
+                                size: 12,
+                                color: Colors.grey,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                publishDate,
+                                style: GoogleFonts.roboto(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                      // Genres wrapped in sleek pills
+                      if (genres.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8.0),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: genres.take(3).map((genre) {
+                              // Only show top 3 to keep card clean
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(
+                                    0xFF2D2D2D,
+                                  ).withOpacity(0.08),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  genre.toUpperCase(),
+                                  style: GoogleFonts.roboto(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    color: const Color(0xFF2D2D2D),
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+
+                      // Blurb
+                      if (blurb.isNotEmpty)
+                        Text(
+                          blurb,
+                          style: GoogleFonts.roboto(
+                            fontSize: 13,
+                            color: Colors.grey.shade600,
+                            height: 1.4,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
                   ),
-                  if (genre.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      'Genre: $genre',
-                      style: GoogleFonts.roboto(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
-                  if (publishDate.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      'Published: $publishDate',
-                      style: GoogleFonts.roboto(
-                        fontSize: 12,
-                        color: Colors.grey.shade500,
-                      ),
-                    ),
-                  ],
-                  if (blurb.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      blurb,
-                      style: GoogleFonts.roboto(
-                        fontSize: 12,
-                        color: Colors.grey.shade700,
-                      ),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          // Delete Button
-          IconButton(
-            icon: const Icon(Icons.delete_outline, color: Colors.red),
-            onPressed: () => _deleteBook(bookId),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -280,15 +412,44 @@ class _BooksPageState extends State<BooksPage> {
     final titleController = TextEditingController();
     final authorController = TextEditingController();
     final blurbController = TextEditingController();
-    final publishDateController = TextEditingController();
-    
+
     final cloudinaryService = CloudinaryService();
     final imagePicker = ImagePicker();
-    
-    String? selectedGenre;
+
+    List<String> selectedGenres = [];
+    List<String> customGenres = [];
+    final customGenreController = TextEditingController();
     bool isLoading = false;
     XFile? selectedImage;
     String? uploadedImageUrl;
+
+    // Publish date dropdowns
+    String? selectedMonth;
+    String? selectedDay;
+    String? selectedYear;
+
+    final List<String> months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    final List<String> days = List.generate(
+      31,
+      (i) => (i + 1).toString().padLeft(2, '0'),
+    );
+    final List<String> years = List.generate(
+      150,
+      (i) => (DateTime.now().year - i).toString(),
+    );
 
     final List<String> genres = [
       'Fiction',
@@ -330,192 +491,464 @@ class _BooksPageState extends State<BooksPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                  // Image Picker Section
-                  Container(
-                    height: 200,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade300),
-                      borderRadius: BorderRadius.circular(8),
-                      color: Colors.grey.shade50,
-                    ),
-                    child: selectedImage != null
-                        ? Stack(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: FutureBuilder<Uint8List>(
-                                  future: selectedImage!.readAsBytes(),
-                                  builder: (context, snapshot) {
-                                    if (snapshot.hasData) {
-                                      return Image.memory(
-                                        snapshot.data!,
-                                        fit: BoxFit.cover,
-                                        width: double.infinity,
-                                        height: double.infinity,
+                    // Image Picker Section
+                    Container(
+                      height: 200,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade300),
+                        borderRadius: BorderRadius.circular(8),
+                        color: Colors.grey.shade50,
+                      ),
+                      child: selectedImage != null
+                          ? Stack(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: FutureBuilder<Uint8List>(
+                                    future: selectedImage!.readAsBytes(),
+                                    builder: (context, snapshot) {
+                                      if (snapshot.hasData) {
+                                        return Image.memory(
+                                          snapshot.data!,
+                                          fit: BoxFit.cover,
+                                          width: double.infinity,
+                                          height: double.infinity,
+                                        );
+                                      }
+                                      return const Center(
+                                        child: CircularProgressIndicator(),
                                       );
-                                    }
-                                    return const Center(
-                                      child: CircularProgressIndicator(),
-                                    );
-                                  },
-                                ),
-                              ),
-                              Positioned(
-                                top: 8,
-                                right: 8,
-                                child: IconButton(
-                                  icon: const Icon(Icons.close, color: Colors.white),
-                                  onPressed: () {
-                                    setDialogState(() {
-                                      selectedImage = null;
-                                      uploadedImageUrl = null;
-                                    });
-                                  },
-                                  style: IconButton.styleFrom(
-                                    backgroundColor: Colors.black54,
+                                    },
                                   ),
                                 ),
-                              ),
-                            ],
-                          )
-                        : Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: IconButton(
+                                    icon: const Icon(
+                                      Icons.close,
+                                      color: Colors.white,
+                                    ),
+                                    onPressed: () {
+                                      setDialogState(() {
+                                        selectedImage = null;
+                                        uploadedImageUrl = null;
+                                      });
+                                    },
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: Colors.black54,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.image,
+                                  size: 60,
+                                  color: Colors.grey.shade400,
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    ElevatedButton.icon(
+                                      onPressed: () async {
+                                        final image = await imagePicker
+                                            .pickImage(
+                                              source: ImageSource.camera,
+                                            );
+                                        if (image != null) {
+                                          setDialogState(() {
+                                            selectedImage = image;
+                                          });
+                                        }
+                                      },
+                                      icon: const Icon(Icons.camera_alt),
+                                      label: Text(
+                                        'Camera',
+                                        style: GoogleFonts.roboto(),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.black,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    ElevatedButton.icon(
+                                      onPressed: () async {
+                                        final image = await imagePicker
+                                            .pickImage(
+                                              source: ImageSource.gallery,
+                                            );
+                                        if (image != null) {
+                                          setDialogState(() {
+                                            selectedImage = image;
+                                          });
+                                        }
+                                      },
+                                      icon: const Icon(Icons.photo_library),
+                                      label: Text(
+                                        'Gallery',
+                                        style: GoogleFonts.roboto(),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.black,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                    ),
+                    const SizedBox(height: 16),
+                    // Book Title
+                    TextFormField(
+                      controller: titleController,
+                      decoration: InputDecoration(
+                        labelText: 'Book Title',
+                        hintText: 'Enter book title',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        prefixIcon: const Icon(Icons.menu_book),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please enter book title';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    // Author
+                    TextFormField(
+                      controller: authorController,
+                      decoration: InputDecoration(
+                        labelText: 'Author',
+                        hintText: 'Enter author name',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        prefixIcon: const Icon(Icons.person),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please enter author name';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    // Genre Multi-Select
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Genres (select one or more)',
+                          style: GoogleFonts.roboto(
+                            fontSize: 14,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: Colors.grey.shade300),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: genres.map((genre) {
+                              final isSelected = selectedGenres.contains(genre);
+                              return FilterChip(
+                                label: Text(
+                                  genre,
+                                  style: GoogleFonts.roboto(
+                                    fontSize: 12,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : Colors.black87,
+                                  ),
+                                ),
+                                selected: isSelected,
+                                onSelected: (selected) {
+                                  setDialogState(() {
+                                    if (selected) {
+                                      selectedGenres.add(genre);
+                                    } else {
+                                      selectedGenres.remove(genre);
+                                      // If deselecting "Other", clear custom genres
+                                      if (genre == 'Other') {
+                                        customGenres.clear();
+                                        customGenreController.clear();
+                                      }
+                                    }
+                                  });
+                                },
+                                selectedColor: Colors.black,
+                                checkmarkColor: Colors.white,
+                                backgroundColor: Colors.grey.shade100,
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        // Custom genre input when "Other" is selected
+                        if (selectedGenres.contains('Other')) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            'Add custom genres:',
+                            style: GoogleFonts.roboto(
+                              fontSize: 13,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
                             children: [
-                              Icon(Icons.image, size: 60, color: Colors.grey.shade400),
-                              const SizedBox(height: 16),
-                              ElevatedButton.icon(
-                                onPressed: () async {
-                                  final image = await imagePicker.pickImage(
-                                    source: ImageSource.gallery,
-                                  );
-                                  if (image != null) {
+                              Expanded(
+                                child: TextFormField(
+                                  controller: customGenreController,
+                                  decoration: InputDecoration(
+                                    hintText: 'Enter custom genre',
+                                    hintStyle: GoogleFonts.roboto(fontSize: 13),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    isDense: true,
+                                  ),
+                                  style: GoogleFonts.roboto(fontSize: 13),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              IconButton(
+                                onPressed: () {
+                                  final customGenre = customGenreController.text
+                                      .trim();
+                                  if (customGenre.isNotEmpty &&
+                                      !customGenres.contains(customGenre) &&
+                                      !genres.contains(customGenre)) {
                                     setDialogState(() {
-                                      selectedImage = image;
+                                      customGenres.add(customGenre);
+                                      customGenreController.clear();
                                     });
                                   }
                                 },
-                                icon: const Icon(Icons.upload),
-                                label: Text('Upload Image', style: GoogleFonts.roboto()),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.black,
-                                  foregroundColor: Colors.white,
-                                ),
+                                icon: const Icon(Icons.add_circle),
+                                color: Colors.black,
+                                tooltip: 'Add genre',
                               ),
                             ],
                           ),
-                  ),
-                  const SizedBox(height: 16),
-                  // Book Title
-                  TextFormField(
-                    controller: titleController,
-                    decoration: InputDecoration(
-                      labelText: 'Book Title',
-                      hintText: 'Enter book title',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      prefixIcon: const Icon(Icons.menu_book),
+                          if (customGenres.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: customGenres.map((genre) {
+                                return Chip(
+                                  label: Text(
+                                    genre,
+                                    style: GoogleFonts.roboto(
+                                      fontSize: 12,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  backgroundColor: Colors.black,
+                                  deleteIcon: const Icon(
+                                    Icons.close,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
+                                  onDeleted: () {
+                                    setDialogState(() {
+                                      customGenres.remove(genre);
+                                    });
+                                  },
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ],
+                        if (selectedGenres.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              'Please select at least one genre',
+                              style: GoogleFonts.roboto(
+                                fontSize: 12,
+                                color: Colors.red.shade700,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please enter book title';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  // Author
-                  TextFormField(
-                    controller: authorController,
-                    decoration: InputDecoration(
-                      labelText: 'Author',
-                      hintText: 'Enter author name',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
+                    const SizedBox(height: 16),
+                    // Blurb
+                    TextFormField(
+                      controller: blurbController,
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        labelText: 'Blurb',
+                        hintText: 'Enter book blurb',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        prefixIcon: const Icon(Icons.description),
                       ),
-                      prefixIcon: const Icon(Icons.person),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please enter book blurb';
+                        }
+                        return null;
+                      },
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please enter author name';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  // Genre Dropdown
-                  DropdownButtonFormField<String>(
-                    value: selectedGenre,
-                    decoration: InputDecoration(
-                      labelText: 'Genre',
-                      hintText: 'Select genre',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      prefixIcon: const Icon(Icons.category),
+                    const SizedBox(height: 16),
+                    // Publish Date Dropdowns
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Publish Date',
+                          style: GoogleFonts.roboto(
+                            fontSize: 14,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            // Month Dropdown
+                            Expanded(
+                              flex: 3,
+                              child: DropdownButtonFormField<String>(
+                                value: selectedMonth,
+                                decoration: InputDecoration(
+                                  labelText: 'Month',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 14,
+                                  ),
+                                ),
+                                items: months.map((month) {
+                                  return DropdownMenuItem(
+                                    value: month,
+                                    child: Text(
+                                      month,
+                                      style: GoogleFonts.roboto(fontSize: 13),
+                                    ),
+                                  );
+                                }).toList(),
+                                onChanged: (value) {
+                                  setDialogState(() {
+                                    selectedMonth = value;
+                                  });
+                                },
+                                validator: (value) {
+                                  if (value == null) {
+                                    return 'Required';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            // Day Dropdown
+                            Expanded(
+                              flex: 2,
+                              child: DropdownButtonFormField<String>(
+                                value: selectedDay,
+                                decoration: InputDecoration(
+                                  labelText: 'Day',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 14,
+                                  ),
+                                ),
+                                items: days.map((day) {
+                                  return DropdownMenuItem(
+                                    value: day,
+                                    child: Text(
+                                      day,
+                                      style: GoogleFonts.roboto(fontSize: 13),
+                                    ),
+                                  );
+                                }).toList(),
+                                onChanged: (value) {
+                                  setDialogState(() {
+                                    selectedDay = value;
+                                  });
+                                },
+                                validator: (value) {
+                                  if (value == null) {
+                                    return 'Required';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            // Year Dropdown
+                            Expanded(
+                              flex: 2,
+                              child: DropdownButtonFormField<String>(
+                                value: selectedYear,
+                                decoration: InputDecoration(
+                                  labelText: 'Year',
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 14,
+                                  ),
+                                ),
+                                items: years.map((year) {
+                                  return DropdownMenuItem(
+                                    value: year,
+                                    child: Text(
+                                      year,
+                                      style: GoogleFonts.roboto(fontSize: 13),
+                                    ),
+                                  );
+                                }).toList(),
+                                onChanged: (value) {
+                                  setDialogState(() {
+                                    selectedYear = value;
+                                  });
+                                },
+                                validator: (value) {
+                                  if (value == null) {
+                                    return 'Required';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                    items: genres.map((String genre) {
-                      return DropdownMenuItem<String>(
-                        value: genre,
-                        child: Text(genre),
-                      );
-                    }).toList(),
-                    onChanged: (String? value) {
-                      setDialogState(() {
-                        selectedGenre = value;
-                      });
-                    },
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please select a genre';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  // Blurb
-                  TextFormField(
-                    controller: blurbController,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      labelText: 'Blurb',
-                      hintText: 'Enter book blurb',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      prefixIcon: const Icon(Icons.description),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please enter book blurb';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  // Publish Date
-                  TextFormField(
-                    controller: publishDateController,
-                    decoration: InputDecoration(
-                      labelText: 'Publish Date',
-                      hintText: 'e.g., 2024-01-15',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      prefixIcon: const Icon(Icons.calendar_today),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Please enter publish date';
-                      }
-                      return null;
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
           ),
           actions: [
             TextButton(
@@ -530,7 +963,8 @@ class _BooksPageState extends State<BooksPage> {
               onPressed: isLoading
                   ? null
                   : () async {
-                      if (formKey.currentState!.validate()) {
+                      if (formKey.currentState!.validate() &&
+                          selectedGenres.isNotEmpty) {
                         setDialogState(() {
                           isLoading = true;
                         });
@@ -539,26 +973,40 @@ class _BooksPageState extends State<BooksPage> {
                           // Upload image to Cloudinary first if selected
                           if (selectedImage != null) {
                             print('Starting Cloudinary upload...');
-                            uploadedImageUrl = await cloudinaryService.uploadImage(selectedImage!);
+                            uploadedImageUrl = await cloudinaryService
+                                .uploadImage(selectedImage!);
                             print('Upload result: $uploadedImageUrl');
-                            
-                            if (uploadedImageUrl == null || uploadedImageUrl!.isEmpty) {
-                              throw Exception('Failed to upload image to Cloudinary. Please check your internet connection and try again.');
+
+                            if (uploadedImageUrl == null ||
+                                uploadedImageUrl!.isEmpty) {
+                              throw Exception(
+                                'Failed to upload image to Cloudinary. Please check your internet connection and try again.',
+                              );
                             }
                           }
+
+                          // Combine selected genres with custom genres
+                          // Remove 'Other' from the list and add custom genres instead
+                          List<String> finalGenres = selectedGenres
+                              .where((g) => g != 'Other')
+                              .toList();
+                          finalGenres.addAll(customGenres);
+
+                          // Combine publish date from dropdowns
+                          final publishDate =
+                              '$selectedMonth $selectedDay, $selectedYear';
 
                           // Save book data to Firebase with Cloudinary image URL
                           await _firestore.collection('books').add({
                             'userId': _authService.currentUser?.uid,
                             'title': titleController.text.trim(),
                             'author': authorController.text.trim(),
-                            'genre': selectedGenre ?? '',
+                            'genres': finalGenres,
                             'blurb': blurbController.text.trim(),
-                            'publishDate': publishDateController.text.trim(),
+                            'publishDate': publishDate,
                             'imageUrl': uploadedImageUrl ?? '',
                             'createdAt': FieldValue.serverTimestamp(),
                           });
-
                           if (context.mounted) {
                             Navigator.pop(context);
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -576,7 +1024,7 @@ class _BooksPageState extends State<BooksPage> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text('Error: ${e.toString()}'),
-                                backgroundColor: Colors.red,
+                                backgroundColor: const Color(0xFF2D2D2D),
                               ),
                             );
                           }
@@ -624,7 +1072,7 @@ class _BooksPageState extends State<BooksPage> {
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: const Color(0xFF2D2D2D),
               foregroundColor: Colors.white,
             ),
             child: Text('Delete', style: GoogleFonts.roboto()),
@@ -649,7 +1097,7 @@ class _BooksPageState extends State<BooksPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Error: ${e.toString()}'),
-              backgroundColor: Colors.red,
+              backgroundColor: const Color(0xFF2D2D2D),
             ),
           );
         }

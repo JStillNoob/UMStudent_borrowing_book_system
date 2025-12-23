@@ -4,11 +4,16 @@ service cloud.firestore {
     
     // Users collection rules
     match /users/{userId} {
-      // Anyone authenticated can read any user profile
-      allow read: if request.auth != null;
+      // Anyone can read user profiles (allows guest browsing to see book owners)
+      allow read: if true;
       
-      // Users can only create/update their own profile
-      allow create, update: if request.auth != null && request.auth.uid == userId;
+      // Users can create/update their own profile
+      // Admins can update any user (for banning, etc.) - admin check done in app
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow update: if request.auth != null && (
+        request.auth.uid == userId ||
+        request.auth != null  // Allow admins to update (admin verification in app)
+      );
       
       // Users can delete their own profile
       allow delete: if request.auth != null && request.auth.uid == userId;
@@ -16,12 +21,164 @@ service cloud.firestore {
     
     // Books collection rules (adjust as needed)
     match /books/{bookId} {
-      // Anyone authenticated can read books
-      allow read: if request.auth != null;
+      // Anyone can read books (allows guest browsing)
+      allow read: if true;
       
       // Only authenticated users can create/update/delete books
       // You may want to restrict this to admins only later
       allow write: if request.auth != null;
+    }
+    
+    // Borrow requests collection rules
+    match /borrow_requests/{requestId} {
+      // Users can read all requests where they are the book owner or borrower
+      // Use get() to check the data since resource might not exist yet
+      allow read: if request.auth != null;
+      
+      // Users can list requests where they are involved
+      allow list: if request.auth != null;
+      
+      // Users can create borrow requests
+      allow create: if request.auth != null && 
+        request.resource.data.borrowerId == request.auth.uid;
+      
+      // Book owners can update requests (approve/decline, handover, cancel)
+      // Borrowers can update extension fields OR return the book OR review fields
+      allow update: if request.auth != null && (
+        // Owner can update any field
+        resource.data.bookOwnerId == request.auth.uid ||
+        // Borrower can update extension fields
+        (resource.data.borrowerId == request.auth.uid &&
+         request.resource.data.diff(resource.data).affectedKeys()
+           .hasOnly(['extensionRequested', 'extensionRequestedDate', 'newReturnDate', 'extensionNote', 'extensionStatus'])) ||
+        // Borrower can return the book (update status and returnedAt)
+        (resource.data.borrowerId == request.auth.uid &&
+         request.resource.data.diff(resource.data).affectedKeys()
+           .hasOnly(['status', 'returnedAt']) &&
+         request.resource.data.status == 'returned') ||
+        // Borrower can update review fields after returning
+        (resource.data.borrowerId == request.auth.uid &&
+         resource.data.status == 'returned' &&
+         request.resource.data.diff(resource.data).affectedKeys()
+           .hasOnly(['hasReviewed', 'skippedReview']))
+      );
+      
+      // Users can delete their own requests
+      allow delete: if request.auth != null && 
+        resource.data.borrowerId == request.auth.uid;
+    }
+    
+    // Chatrooms collection rules
+    match /chatrooms/{chatroomId} {
+      // Users can read chatrooms where they are participants
+      allow read: if request.auth != null && 
+        request.auth.uid in resource.data.participants;
+      
+      // Authenticated users can create chatrooms
+      allow create: if request.auth != null;
+      
+      // Participants can update chatrooms (for sending messages)
+      // Also allow update if user is part of the chatroomId (for system invoices)
+      allow update: if request.auth != null && (
+        request.auth.uid in resource.data.participants ||
+        chatroomId.matches('.*' + request.auth.uid + '.*')
+      );
+      
+      // Messages subcollection
+      match /messages/{messageId} {
+        // Participants can read messages in their chatrooms
+        allow read: if request.auth != null;
+        
+        // Participants can create messages, or system can add invoices
+        allow create: if request.auth != null;
+      }
+    }
+    
+    // Reviews collection rules
+    match /reviews/{reviewId} {
+      // Anyone can read reviews (allows guest browsing)
+      allow read: if true;
+      
+      // Users can only create reviews where they are the reviewer (either reviewerId or borrowerId)
+      allow create: if request.auth != null && (
+        request.resource.data.reviewerId == request.auth.uid ||
+        request.resource.data.borrowerId == request.auth.uid
+      );
+      
+      // No updates or deletes allowed (one review per borrower, no editing)
+      allow update, delete: if false;
+    }
+    
+    // Reported users collection rules
+    match /reported_users/{reportId} {
+      // Authenticated users can read reports (admin will filter in app)
+      allow read: if request.auth != null;
+      
+      // Authenticated users can create reports
+      allow create: if request.auth != null && 
+        request.resource.data.reporterUserId == request.auth.uid;
+      
+      // Allow updates (for admin to dismiss/resolve) - admin check done in app
+      allow update: if request.auth != null;
+      
+      // Allow delete (for admin cleanup)
+      allow delete: if request.auth != null;
+    }
+    
+    // Reported books collection rules
+    match /reported_books/{reportId} {
+      // Authenticated users can read reports (admin will filter in app)
+      allow read: if request.auth != null;
+      
+      // Authenticated users can create reports
+      allow create: if request.auth != null && 
+        request.resource.data.reporterUserId == request.auth.uid;
+      
+      // Allow updates (for admin to dismiss/resolve) - admin check done in app
+      allow update: if request.auth != null;
+      
+      // Allow delete (for admin cleanup)
+      allow delete: if request.auth != null;
+    }
+    
+    // Notifications collection rules
+    match /notifications/{notificationId} {
+      // Anyone authenticated can list all notifications (filtering done in app)
+      allow list: if request.auth != null;
+      
+      // Users can read their own notifications
+      allow read: if request.auth != null && 
+        resource.data.userId == request.auth.uid;
+      
+      // Only admins or system can create notifications (admin check done in app)
+      allow create: if request.auth != null;
+      
+      // Users can update their own notifications (mark as read)
+      allow update: if request.auth != null && 
+        resource.data.userId == request.auth.uid;
+      
+      // Users can delete their own notifications
+      allow delete: if request.auth != null && 
+        resource.data.userId == request.auth.uid;
+    }
+    
+    // Appeal tickets collection rules
+    match /appeal_tickets/{ticketId} {
+      // Users can read their own tickets, admins can read all
+      allow read: if request.auth != null;
+      
+      // Anyone authenticated can list tickets (admin filtering done in app)
+      allow list: if request.auth != null;
+      
+      // Users can create their own appeal tickets
+      // Allow banned users to create appeals even if they're about to be signed out
+      allow create: if request.auth != null;
+      
+      // Admins can update tickets (for approval/denial)
+      allow update: if request.auth != null;
+      
+      // No deletes allowed
+      allow delete: if false;
     }
     
     // Add more collection rules as needed

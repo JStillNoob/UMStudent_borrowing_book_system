@@ -1,7 +1,11 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import '../services/GmailAuthService.dart';
+import '../services/cloudinary_service.dart';
 import 'main_navigation_page.dart';
 
 class ProfileSetupPage extends StatefulWidget {
@@ -19,9 +23,15 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
   final _courseController = TextEditingController();
   final _authService = GmailAuthService();
   final _firestore = FirebaseFirestore.instance;
+  final _cloudinaryService = CloudinaryService();
+  final _imagePicker = ImagePicker();
 
   String? _selectedYearLevel;
   bool _isLoading = false;
+  DateTime? _selectedBirthday;
+  File? _selectedImage;
+  String? _profileImageUrl;
+  bool _isUploadingImage = false;
 
   final List<String> _yearLevels = [
     '1st Year',
@@ -40,8 +50,165 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
     super.dispose();
   }
 
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final pickedFile = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 80,
+      );
+      if (pickedFile != null) {
+        setState(() {
+          _selectedImage = File(pickedFile.path);
+        });
+        await _uploadImage(pickedFile);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error picking image: ${e.toString()}'),
+            backgroundColor: const Color(0xFF2D2D2D),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _uploadImage(XFile imageFile) async {
+    setState(() {
+      _isUploadingImage = true;
+    });
+
+    try {
+      final imageUrl = await _cloudinaryService.uploadImage(imageFile);
+      setState(() {
+        _profileImageUrl = imageUrl;
+        _isUploadingImage = false;
+      });
+    } catch (e) {
+      setState(() {
+        _isUploadingImage = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error uploading image: ${e.toString()}'),
+            backgroundColor: const Color(0xFF2D2D2D),
+          ),
+        );
+      }
+    }
+  }
+
+  void _showImagePickerOptions() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Select Profile Photo',
+                style: GoogleFonts.roboto(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.camera_alt, color: Colors.black87),
+                title: Text('Take a Photo', style: GoogleFonts.roboto()),
+                onTap: () {
+                  Navigator.pop(context);
+                  _pickImage(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library, color: Colors.black87),
+                title: Text('Choose from Gallery', style: GoogleFonts.roboto()),
+                onTap: () {
+                  Navigator.pop(context);
+                  _pickImage(ImageSource.gallery);
+                },
+              ),
+              if (_selectedImage != null || _profileImageUrl != null)
+                ListTile(
+                  leading: const Icon(Icons.delete, color: Colors.red),
+                  title: Text(
+                    'Remove Photo',
+                    style: GoogleFonts.roboto(color: Colors.red),
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    setState(() {
+                      _selectedImage = null;
+                      _profileImageUrl = null;
+                    });
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _selectBirthday() async {
+    final now = DateTime.now();
+    final initialDate =
+        _selectedBirthday ?? DateTime(now.year - 18, now.month, now.day);
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: DateTime(1950),
+      lastDate: DateTime(
+        now.year - 10,
+        now.month,
+        now.day,
+      ), // Must be at least 10 years old
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Colors.black,
+              onPrimary: Colors.white,
+              surface: Colors.white,
+              onSurface: Colors.black,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      setState(() {
+        _selectedBirthday = picked;
+      });
+    }
+  }
+
   Future<void> _handleConfirmRegistration() async {
     if (_formKey.currentState!.validate()) {
+      // Validate birthday
+      if (_selectedBirthday == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please select your birthday'),
+            backgroundColor: const Color(0xFF2D2D2D),
+          ),
+        );
+        return;
+      }
+
       setState(() {
         _isLoading = true;
       });
@@ -60,6 +227,8 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
           'studentId': _studentIdController.text.trim(),
           'course': _courseController.text.trim(),
           'yearLevel': _selectedYearLevel,
+          'birthday': Timestamp.fromDate(_selectedBirthday!),
+          'profileImageUrl': _profileImageUrl,
           'createdAt': FieldValue.serverTimestamp(),
           'photoUrl': currentUser.photoURL,
         });
@@ -72,12 +241,14 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
               duration: Duration(seconds: 1),
             ),
           );
-          
+
           // Navigate to home page after successful profile creation
           Future.delayed(const Duration(milliseconds: 500), () {
             if (mounted) {
               Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (context) => const MainNavigationPage()),
+                MaterialPageRoute(
+                  builder: (context) => const MainNavigationPage(),
+                ),
                 (route) => false,
               );
             }
@@ -88,7 +259,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Error: ${e.toString()}'),
-              backgroundColor: Colors.red,
+              backgroundColor: const Color(0xFF2D2D2D),
             ),
           );
         }
@@ -220,6 +391,100 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                 ),
                 const SizedBox(height: 24),
 
+                // Profile Image (Optional)
+                Center(
+                  child: Column(
+                    children: [
+                      GestureDetector(
+                        onTap: _isUploadingImage
+                            ? null
+                            : _showImagePickerOptions,
+                        child: Stack(
+                          children: [
+                            Container(
+                              width: 120,
+                              height: 120,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.grey.shade200,
+                                border: Border.all(
+                                  color: Colors.grey.shade300,
+                                  width: 2,
+                                ),
+                                image: _selectedImage != null
+                                    ? DecorationImage(
+                                        image: FileImage(_selectedImage!),
+                                        fit: BoxFit.cover,
+                                      )
+                                    : _profileImageUrl != null
+                                    ? DecorationImage(
+                                        image: NetworkImage(_profileImageUrl!),
+                                        fit: BoxFit.cover,
+                                      )
+                                    : null,
+                              ),
+                              child:
+                                  _selectedImage == null &&
+                                      _profileImageUrl == null
+                                  ? Icon(
+                                      Icons.person,
+                                      size: 60,
+                                      color: Colors.grey.shade400,
+                                    )
+                                  : null,
+                            ),
+                            if (_isUploadingImage)
+                              Positioned.fill(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Colors.black.withValues(alpha: 0.5),
+                                  ),
+                                  child: const Center(
+                                    child: CircularProgressIndicator(
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.black,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt,
+                                  size: 16,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Profile Photo (Optional)',
+                        style: GoogleFonts.roboto(
+                          fontSize: 14,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+
                 // Form Fields
                 TextFormField(
                   controller: _firstNameController,
@@ -282,6 +547,44 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
                   validator: (value) => value == null || value.trim().isEmpty
                       ? 'Please enter your course/program'
                       : null,
+                ),
+                const SizedBox(height: 16),
+
+                // Birthday Field (Required)
+                GestureDetector(
+                  onTap: _selectBirthday,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 16,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey.shade400),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.cake, color: Colors.grey.shade600),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            _selectedBirthday != null
+                                ? DateFormat(
+                                    'MMMM d, yyyy',
+                                  ).format(_selectedBirthday!)
+                                : 'Select your birthday *',
+                            style: GoogleFonts.roboto(
+                              fontSize: 16,
+                              color: _selectedBirthday != null
+                                  ? Colors.black87
+                                  : Colors.grey.shade600,
+                            ),
+                          ),
+                        ),
+                        Icon(Icons.calendar_month, color: Colors.grey.shade600),
+                      ],
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 16),
 
